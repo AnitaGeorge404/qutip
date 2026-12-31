@@ -66,6 +66,7 @@ def test_jmat_32():
 
 
 @pytest.mark.parametrize(['spin', 'N'], [
+    pytest.param(0, 1, id="0"),
     pytest.param(3/2., 4, id="1.5"),
     pytest.param(5/2., 6, id="2.5"),
     pytest.param(3.0, 7, id="3.0"),
@@ -74,6 +75,20 @@ def test_jmat_dims(spin, N):
     spin_mat = qutip.jmat(spin, '+')
     assert spin_mat.dims == [[N], [N]]
     assert spin_mat.shape == (N, N)
+
+
+@pytest.mark.parametrize("dtype", ["dense", "csr", "dia"])
+def test_jmat_spin_zero(dtype):
+    expected = np.zeros((1, 1), dtype=complex)
+    for op in qutip.jmat(0, dtype=dtype):
+        np.testing.assert_allclose(op.full(), expected)
+    for fn in (
+        qutip.spin_Jx, qutip.spin_Jy, qutip.spin_Jz,
+        qutip.spin_Jp, qutip.spin_Jm,
+    ):
+        op = fn(0, dtype=dtype)
+        assert op.shape == (1, 1)
+        np.testing.assert_allclose(op.full(), expected)
 
 
 def test_jmat_raise():

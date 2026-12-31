@@ -178,6 +178,12 @@ def test_spin_output(func):
     assert str(e.value).startswith("Invalid value keyword argument")
 
 
+def test_spin_coherent_zero():
+    assert qutip.spin_coherent(0, 0.7, 0.5) == qutip.basis(1, 0)
+    assert qutip.spin_coherent(0, 0.7, 0.5, type='bra') == qutip.basis(1, 0).dag()
+    assert qutip.spin_coherent(0, 0.7, 0.5, type='dm') == qutip.fock_dm(1, 0)
+
+
 @pytest.mark.parametrize('N', [2.5, -1])
 def test_maximally_mixed_dm_error(N):
     with pytest.raises(ValueError) as e:

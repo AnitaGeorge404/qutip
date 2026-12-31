@@ -1242,11 +1242,14 @@ def spin_coherent(
     dtype = _data._parse_default_dtype(dtype, "dense")
     if type not in ['ket', 'bra', 'dm']:
         raise ValueError("Invalid value keyword argument 'type'")
-    Sp = jmat(j, '+')
-    Sm = jmat(j, '-')
-    psi = (0.5 * theta * np.exp(1j * phi) * Sm -
-           0.5 * theta * np.exp(-1j * phi) * Sp).expm() * \
-           spin_state(j, j)
+    if j == 0:
+        psi = spin_state(0, 0)
+    else:
+        Sp = jmat(j, '+')
+        Sm = jmat(j, '-')
+        psi = (0.5 * theta * np.exp(1j * phi) * Sm -
+               0.5 * theta * np.exp(-1j * phi) * Sp).expm() @ \
+               spin_state(j, j)
 
     if type == 'bra':
         psi = psi.dag()

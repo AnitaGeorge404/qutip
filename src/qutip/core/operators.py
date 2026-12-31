@@ -191,6 +191,9 @@ def _jplus(j, *, dtype=None):
     Internal functions for generating the data representing the J-plus
     operator.
     """
+    dtype = _data._parse_default_dtype(dtype, "sparse")
+    if j == 0:
+        return _data.zeros[dtype](1, 1)
     m = np.arange(j, -j - 1, -1, dtype=complex)
     data = np.sqrt(j * (j + 1) - m * (m + 1))[1:]
     return _data.diag[dtype](data, 1)

@@ -1,0 +1,1 @@
+Support spin ``j=0`` in ``_jplus``, ``jmat``, spin operators, and ``spin_coherent``.
