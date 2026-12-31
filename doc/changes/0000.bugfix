@@ -1,0 +1,1 @@
+Fix ``ttmsolve`` ignoring ``options["num_learning"]`` and failing with ``IndexError`` on single-element ``times``.

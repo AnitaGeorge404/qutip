@@ -77,16 +77,25 @@ def ttmsolve(dynmaps, state0, times, e_ops=(), num_learning=0, options=None):
     if options:
         opt.update(options)
 
+    times = np.asarray(times)
+    if times.ndim != 1 or len(times) < 2:
+        raise ValueError("`times` must be a 1D array with at least two times.")
+
     if not np.allclose(np.diff(times), times[1] - times[0]):
         raise ValueError("The time should be uniformily distributed.")
 
     if callable(dynmaps):
-        if num_learning <= 0:
+        n_learning = (
+            opt["num_learning"]
+            if options and "num_learning" in options
+            else num_learning
+        )
+        if n_learning <= 0:
             raise ValueError(
-                "When dynmaps is a callable, options['num_learning'] must be "
-                "the number of dynamical maps to compute."
+                "When dynmaps is a callable, num_learning (or "
+                "options['num_learning']) must be a positive integer."
             )
-        dynmaps = [dynmaps(t) for t in times[:num_learning]]
+        dynmaps = [dynmaps(t) for t in times[:n_learning]]
 
     if (
         not dynmaps

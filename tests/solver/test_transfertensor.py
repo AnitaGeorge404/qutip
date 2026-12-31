@@ -51,3 +51,20 @@ def test_ttmsolve_jc_model(call):
 
     # check that ttm result and exact solution are close in the learning times
     assert np.allclose(ttmsol.expect[0], exactsol.expect[0], atol=1e-5)
+
+
+def test_ttmsolve_options_num_learning_and_validation():
+    """Verify options['num_learning'] works and invalid inputs raise ValueError."""
+    d0 = qutip.to_super(qutip.qeye(2))
+    times = [0.0, 0.5, 1.0, 1.5]
+    psi0 = qutip.basis(2, 0)
+
+    res = ttmsolve(lambda t: d0, psi0, times, options={"num_learning": 2})
+    assert len(res.states) == len(times)
+    assert res.stats["num_tensor"] == 2
+
+    with pytest.raises(ValueError, match="num_learning"):
+        ttmsolve(lambda t: d0, psi0, times, options={"num_learning": 0})
+
+    with pytest.raises(ValueError, match="at least two"):
+        ttmsolve([d0], psi0, [0.0])
