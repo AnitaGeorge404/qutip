@@ -3,8 +3,9 @@ Unit tests for QuTiP partial transpose functions.
 """
 
 import numpy as np
+import pytest
 
-from qutip import Qobj, partial_transpose, tensor, rand_dm
+from qutip import Qobj, partial_transpose, tensor, rand_dm, basis
 from qutip.partial_transpose import _partial_transpose_reference
 
 
@@ -50,12 +51,12 @@ def test_partial_transpose_comparison(random_generator):
     # partial transpose of system 1
     rho_pt1 = partial_transpose(rho, [1, 0], method="dense")
     rho_pt2 = partial_transpose(rho, [1, 0], method="sparse")
-    np.abs(np.max(rho_pt1.full() - rho_pt1.full())) < 1e-12
+    assert np.max(np.abs(rho_pt1.full() - rho_pt2.full())) < 1e-12
 
     # partial transpose of system 2
     rho_pt1 = partial_transpose(rho, [0, 1], method="dense")
     rho_pt2 = partial_transpose(rho, [0, 1], method="sparse")
-    np.abs(np.max(rho_pt1.full() - rho_pt2.full())) < 1e-12
+    assert np.max(np.abs(rho_pt1.full() - rho_pt2.full())) < 1e-12
 
 
 def test_partial_transpose_randomized(random_generator):
@@ -70,7 +71,37 @@ def test_partial_transpose_randomized(random_generator):
     rho_pt_ref = _partial_transpose_reference(rho, mask)
 
     rho_pt1 = partial_transpose(rho, mask, method="dense")
-    np.abs(np.max(rho_pt1.full() - rho_pt_ref.full())) < 1e-12
+    assert np.max(np.abs(rho_pt1.full() - rho_pt_ref.full())) < 1e-12
 
     rho_pt2 = partial_transpose(rho, mask, method="sparse")
-    np.abs(np.max(rho_pt2.full() - rho_pt_ref.full())) < 1e-12
+    assert np.max(np.abs(rho_pt2.full() - rho_pt_ref.full())) < 1e-12
+
+
+@pytest.mark.parametrize("method", ["dense", "sparse"])
+def test_partial_transpose_nonsquare(method):
+    """partial transpose swaps left/right dims cleanly for rectangular ops."""
+    A = Qobj(np.arange(1, 7, dtype=complex).reshape(2, 3))
+    B = Qobj(np.arange(1, 21, dtype=complex).reshape(4, 5))
+    AB = tensor(A, B)
+
+    pt_A = partial_transpose(AB, [1, 0], method=method)
+    assert pt_A == tensor(A.trans(), B)
+    assert pt_A == _partial_transpose_reference(AB, [1, 0])
+
+    pt_B = partial_transpose(AB, [0, 1], method=method)
+    assert pt_B == tensor(A, B.trans())
+    assert pt_B == _partial_transpose_reference(AB, [0, 1])
+
+
+def test_partial_transpose_validation():
+    ket = tensor(basis(2, 0), basis(2, 1))
+    with pytest.raises(ValueError, match="operator"):
+        partial_transpose(ket, [1, 0])
+
+    rho = tensor(rand_dm(2), rand_dm(2))
+    with pytest.raises(ValueError, match="Length"):
+        partial_transpose(rho, [1])
+    with pytest.raises(ValueError, match="0/False or 1/True"):
+        partial_transpose(rho, [2, 0])
+    with pytest.raises(ValueError, match="Unknown method"):
+        partial_transpose(rho, [1, 0], method="invalid")

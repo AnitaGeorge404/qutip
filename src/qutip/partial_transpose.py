@@ -9,6 +9,12 @@ from . import (
 from .core.dimensions import flatten
 
 
+def _partial_transpose_dims(dims, mask):
+    left = [d1 if m else d0 for d0, d1, m in zip(dims[0], dims[1], mask)]
+    right = [d0 if m else d1 for d0, d1, m in zip(dims[0], dims[1], mask)]
+    return [left, right]
+
+
 def partial_transpose(rho, mask, method='dense'):
     """
     Return the partial transpose of a Qobj instance `rho`,
@@ -40,39 +46,56 @@ def partial_transpose(rho, mask, method='dense'):
         A density matrix with the selected subsystems transposed.
 
     """
+    if not isinstance(rho, Qobj) or not rho.isoper:
+        raise ValueError("Input state must be a density matrix or operator.")
+
     rho._dims._require_pure_dims("partial transpose")
 
     mask = [int(i) for i in mask]
+    if len(mask) != len(rho.dims[0]) or len(mask) != len(rho.dims[1]):
+        raise ValueError(
+            "Length of `mask` must match the number of subsystems in `rho`."
+        )
+    if any(m not in (0, 1) for m in mask):
+        raise ValueError("Elements of `mask` must be 0/False or 1/True.")
+
+    dims_pt = _partial_transpose_dims(rho.dims, mask)
 
     if method == 'sparse':
-        return _partial_transpose_sparse(rho, mask)
-    else:
-        return _partial_transpose_dense(rho, mask)
+        return _partial_transpose_sparse(rho, mask, dims_pt)
+    elif method == 'dense':
+        return _partial_transpose_dense(rho, mask, dims_pt)
+    raise ValueError(f"Unknown method {method!r}")
 
 
-def _partial_transpose_dense(rho, mask):
+def _partial_transpose_dense(rho, mask, dims_pt=None):
     """
     Based on Jonas' implementation using numpy.
     Very fast for dense problems.
     """
+    if dims_pt is None:
+        dims_pt = _partial_transpose_dims(rho.dims, mask)
     nsys = len(mask)
     pt_dims = np.arange(2 * nsys).reshape([2, nsys]).T
     pt_idx = np.concatenate([[pt_dims[n, mask[n]] for n in range(nsys)],
                             [pt_dims[n, 1 - mask[n]] for n in range(nsys)]])
+    shape_pt = (int(np.prod(dims_pt[0])), int(np.prod(dims_pt[1])))
 
     data = (rho.full()
             .reshape(flatten(rho.dims))
             .transpose(pt_idx)
-            .reshape(rho.shape))
-    return Qobj(data, dims=rho.dims)
+            .reshape(shape_pt))
+    return Qobj(data, dims=dims_pt)
 
 
-def _partial_transpose_sparse(rho, mask):
+def _partial_transpose_sparse(rho, mask, dims_pt=None):
     """
     Implement the partial transpose using the CSR sparse matrix.
     """
-
-    data = sp.lil_array((rho.shape[0], rho.shape[1]), dtype=complex)
+    if dims_pt is None:
+        dims_pt = _partial_transpose_dims(rho.dims, mask)
+    shape_pt = (int(np.prod(dims_pt[0])), int(np.prod(dims_pt[1])))
+    data = sp.lil_array(shape_pt, dtype=complex)
     rho_data = rho.to("CSR").data.as_scipy()
 
     for m in range(len(rho_data.indptr) - 1):
@@ -87,13 +110,13 @@ def _partial_transpose_sparse(rho, mask):
             psi_B = state_index_number(rho.dims[1], n)
 
             m_pt = state_number_index(
-                rho.dims[1], np.choose(mask, [psi_A, psi_B]))
+                dims_pt[0], np.choose(mask, [psi_A, psi_B]))
             n_pt = state_number_index(
-                rho.dims[0], np.choose(mask, [psi_B, psi_A]))
+                dims_pt[1], np.choose(mask, [psi_B, psi_A]))
 
             data[m_pt, n_pt] = rho_data.data[n1 + idx]
 
-    return Qobj(data.tocsr(), dims=rho.dims)
+    return Qobj(data.tocsr(), dims=dims_pt)
 
 
 def _partial_transpose_reference(rho, mask):
@@ -103,8 +126,10 @@ def _partial_transpose_reference(rho, mask):
     understand and useful for testing.
     """
     mask = [int(i) for i in mask]
+    dims_pt = _partial_transpose_dims(rho.dims, mask)
+    shape_pt = (int(np.prod(dims_pt[0])), int(np.prod(dims_pt[1])))
 
-    A_pt = np.zeros(rho.shape, dtype=complex)
+    A_pt = np.zeros(shape_pt, dtype=complex)
 
     for psi_A in state_number_enumerate(rho.dims[0]):
         m = state_number_index(rho.dims[0], psi_A)
@@ -113,10 +138,10 @@ def _partial_transpose_reference(rho, mask):
             n = state_number_index(rho.dims[1], psi_B)
 
             m_pt = state_number_index(
-                rho.dims[1], np.choose(mask, [psi_A, psi_B]))
+                dims_pt[0], np.choose(mask, [psi_A, psi_B]))
             n_pt = state_number_index(
-                rho.dims[0], np.choose(mask, [psi_B, psi_A]))
+                dims_pt[1], np.choose(mask, [psi_B, psi_A]))
 
             A_pt[m_pt, n_pt] = rho.to("CSR").data.as_scipy()[m, n]
 
-    return Qobj(A_pt, dims=rho.dims)
+    return Qobj(A_pt, dims=dims_pt)

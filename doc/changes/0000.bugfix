@@ -1,0 +1,1 @@
+Fix ``partial_transpose`` output dimensions and validation for non-square operators and non-operator inputs, and restore missing ``assert`` checks in ``tests/test_partial_transpose.py``.
